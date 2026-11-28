@@ -37,7 +37,7 @@ li {
     width: min(100%, 1080px);
     min-height: calc(100vh - 32px);
     margin: 0 auto;
-    padding: 110px 32px 40px;
+    padding: 110px 32px 70px;
     overflow: hidden;
     border-radius: 8px;
     background-color: white;
@@ -542,4 +542,9 @@ footer {
 
 footer i{
     font-size: 2rem;
+}
+
+.logo{
+    padding: 10px 10px;
+    margin: 0; 
 }
