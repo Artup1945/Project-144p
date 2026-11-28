@@ -72,7 +72,9 @@ li {
     align-items: center;
     justify-content: center;
     padding: 8px 14px;
-    border: 0;
+    border: 1px;
+    border-style: solid;
+    border-color: #70707029;
     border-radius: 6px;
     background-color: white;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
@@ -80,11 +82,17 @@ li {
     cursor: pointer;
     text-align: center;
     font-weight: bold;
+    gap: 5px;
 }
 
 .navbar.is-active {
     background-color: #000000;
     color: white;
+}
+
+.navimg {
+    width: 13px;
+    height: 13px;
 }
 
 .window {
@@ -105,6 +113,10 @@ li {
     min-height: 0;
     margin-top: 40px;
     padding: 16px;
+    border: 1px;
+    border-style: solid;
+    border-color: #70707029;
+    border-radius: 6px;
     border-radius: 8px;
     background-color: white;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
@@ -210,6 +222,10 @@ li {
     align-items: center;
     justify-content: center;
     padding: 16px;
+    border: 1px;
+    border-style: solid;
+    border-color: #70707029;
+    border-radius: 6px;
     border-radius: 8px;
     background-color: white;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
@@ -388,6 +404,31 @@ li {
     height: 100%;
 }
 
+.faq {
+    margin-top: 10px;
+}
+.faq .title {
+    font-weight: bold;
+    font-size: 1.2rem;
+}
+.faq .content {
+    margin-top: 10px;
+    display: flex;
+    min-width: 100px;
+    min-height: 30px;
+    align-items: center;
+    justify-content: left;
+    padding: 8px 14px;
+    border: 1px;
+    border-style: solid;
+    border-color: #70707029;
+    border-radius: 6px;
+    background-color: white;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    color: inherit;
+    text-align: left;
+    line-height: 25px;
+}
 @media (max-width: 760px) {
     body.app {
         padding: 10px;

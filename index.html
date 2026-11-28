@@ -15,9 +15,9 @@
 
         <nav class="nav" aria-label="Kategori tools">
             <div class="nav-tabs" role="tablist">
-                <button class="navbar is-active" id="tab-burik" type="button" role="tab" aria-selected="true" aria-controls="panel-burik" data-tool="burik">Pemburik</button>
-                <button class="navbar" id="tab-text" type="button" role="tab" aria-selected="false" aria-controls="panel-text" data-tool="text">Tambah teks</button>
-                <button class="navbar" id="tab-transform" type="button" role="tab" aria-selected="false" aria-controls="panel-transform" data-tool="transform">Transform</button>
+                <button class="navbar is-active" id="tab-burik" type="button" role="tab" aria-selected="true" aria-controls="panel-burik" data-tool="burik"><img class="navimg" src="assets/image/broken_image.png"></img>Pemburik</button>
+                <button class="navbar" id="tab-text" type="button" role="tab" aria-selected="false" aria-controls="panel-text" data-tool="text"><img class="navimg" src="assets/image/broken_image.png">Tambah teks</button>
+                <button class="navbar" id="tab-transform" type="button" role="tab" aria-selected="false" aria-controls="panel-transform" data-tool="transform"><img class="navimg" src="assets/image/broken_image.png">Transform</button>
             </div>
         </nav>
 
@@ -47,6 +47,24 @@
 
                 <section class="tool-panel" id="panel-transform" role="tabpanel" aria-labelledby="tab-transform" hidden>
                     <div class="transform-controls">
+                        <label class="text-control">upscale</label>
+                        <select class="text-input">
+                            <option selected>none</option>
+                            <option >2x</option>
+                            <option >4x</option>
+                            <option >8x</option>
+                        </select>
+                        <label class="text-control">crop</label>
+                        <select class="text-input">
+                            <option selected>original</option>
+                            <option >square</option>
+                            <option >3 : 4</option>
+                            <option >9 : 16</option>
+                        </select>
+                        <label class="control" for="qualitySlider">
+                            <input class="inputRange" id="qualitySlider" type="range" min="0" max="100" step="1" value="0">
+                        </label>
+                        <label class="text-control">rotate</label>
                         <button class="action-btn" id="rotateLeft" type="button">Putar kiri</button>
                         <button class="action-btn" id="rotateRight" type="button">Putar kanan</button>
                         <button class="action-btn" id="flipHorizontal" type="button">Balik horizontal</button>
@@ -63,6 +81,9 @@
                     <output for="captionSize" id="captionSizeValue">96 px</output>
                     <label class="text-control" for="textValue">Teks pada gambar</label>
                     <input class="text-input" id="textValue" type="text" maxlength="80" placeholder="Ketik teks...">
+                    <label class="text-control" for="textSize">Ukuran teks</label>
+                    <input class="inputRange" id="textSize" type="range" min="24" max="180" value="96">
+                    <button class="action-btn" id="addText" type="button">Terapkan teks</button>
                     <label class="text-control" for="textPosition">Posisi teks</label>
                     <select class="text-input" id="textPosition">
                         <option value="top">Di atas gambar</option>
@@ -74,7 +95,6 @@
                     <label class="text-control" for="textSize">Ukuran teks</label>
                     <input class="inputRange" id="textSize" type="range" min="24" max="180" value="96">
                     <output for="textSize" id="textSizeValue">96 px</output>
-                    <button class="action-btn" id="addText" type="button">Terapkan teks</button>
                     <button class="action-btn" id="clearText" type="button">Hapus teks</button>
                 </section>
             </aside>
@@ -96,7 +116,18 @@
                     <canvas id="imageCanvas" aria-hidden="true" hidden></canvas>
                 </div>
                 <p class="status-message" id="statusMessage" role="status" aria-live="polite"></p>
-                <button class="action-btn download-btn" id="downloadImage" type="button" disabled hidden>Unduh JPG</button>
+                <button class="action-btn download-btn" id="downloadImage" type="button" disabled hidden>Download image</button>
+                
+                <div class="faq">
+                    <span class="title">FAQ.</span>
+                    <div class="content">
+                    Q: gimana cara pakenya bang? <br>
+                    A: gatawu, aja sendiri <br>
+                    Q: kok pelit <br>
+                    A: emang <br>
+                    </div>
+                </div>
+                
             </section>
         </div>
         
