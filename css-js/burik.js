@@ -4,6 +4,12 @@ const dropzone = document.querySelector("#dropzone");
 const uploadPrompt = document.querySelector("#uploadPrompt");
 const canvas = document.querySelector("#imageCanvas");
 const processedPreview = document.querySelector("#processedPreview");
+const cropEditor = document.querySelector("#cropEditor");
+const cropPreviewCanvas = document.querySelector("#cropPreviewCanvas");
+const cropPreviewContext = cropPreviewCanvas.getContext("2d");
+const cropStage = document.querySelector("#cropStage");
+const applyCropButton = document.querySelector("#applyCrop");
+const cancelCropButton = document.querySelector("#cancelCrop");
 const removeImageButton = document.querySelector("#removeImage");
 const statusMessage = document.querySelector("#statusMessage");
 const fileSizeText = document.querySelector("#fileSizeText");
@@ -30,6 +36,8 @@ const controls = {
     textSize: document.querySelector("#textSize"),
     caption: document.querySelector("#captionValue"),
     captionSize: document.querySelector("#captionSize"),
+    cropAspect: document.querySelector("#cropAspect"),
+    cropZoom: document.querySelector("#cropZoom"),
 };
 
 const outputs = {
@@ -38,6 +46,7 @@ const outputs = {
     hue: document.querySelector("#hueValue"),
     textSize: document.querySelector("#textSizeValue"),
     captionSize: document.querySelector("#captionSizeValue"),
+    cropZoom: document.querySelector("#cropZoomValue"),
 };
 
 const transform = {
@@ -46,9 +55,22 @@ const transform = {
     flipVertical: 1,
 };
 
+const crop = {
+    offsetX: 0,
+    offsetY: 0,
+};
+
+const committedCrop = {
+    aspect: "original",
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+};
+
 let sourceImage = null;
 let currentFile = null;
 let appliedText = false;
+let cropDraftPending = false;
 let loadSequence = 0;
 let processSequence = 0;
 let processedBlob = null;
@@ -79,6 +101,7 @@ function updateOutputs() {
     outputs.hue.value = `${controls.hue.value}°`;
     outputs.textSize.value = `${controls.textSize.value} px`;
     outputs.captionSize.value = `${controls.captionSize.value} px`;
+    outputs.cropZoom.value = `${Number(controls.cropZoom.value).toFixed(2)}×`;
 }
 
 function getBurikSettings() {
@@ -97,6 +120,85 @@ function getImageDimensions() {
         width: isSideways ? sourceImage.naturalHeight : sourceImage.naturalWidth,
         height: isSideways ? sourceImage.naturalWidth : sourceImage.naturalHeight,
     };
+}
+
+function getCropDimensions() {
+    const dimensions = getImageDimensions();
+    const aspect = {
+        square: 1,
+        "3:4": 3 / 4,
+        "9:16": 9 / 16,
+    }[controls.cropAspect.value];
+
+    if (!aspect) {
+        return dimensions;
+    }
+
+    if (dimensions.width / dimensions.height > aspect) {
+        return {
+            width: Math.max(1, Math.round(dimensions.height * aspect)),
+            height: dimensions.height,
+        };
+    }
+
+    return {
+        width: dimensions.width,
+        height: Math.max(1, Math.round(dimensions.width / aspect)),
+    };
+}
+
+function clampCropOffset(width, height) {
+    const dimensions = getImageDimensions();
+    const coverScale = Math.max(width / dimensions.width, height / dimensions.height)
+        * Number(controls.cropZoom.value);
+    const maxOffsetX = Math.max(0, (dimensions.width * coverScale - width) / 2);
+    const maxOffsetY = Math.max(0, (dimensions.height * coverScale - height) / 2);
+
+    crop.offsetX = Math.max(-maxOffsetX, Math.min(maxOffsetX, crop.offsetX));
+    crop.offsetY = Math.max(-maxOffsetY, Math.min(maxOffsetY, crop.offsetY));
+}
+
+function panCrop(horizontalRatio, verticalRatio) {
+    const dimensions = getImageDimensions();
+    crop.offsetX += horizontalRatio * dimensions.width;
+    crop.offsetY += verticalRatio * dimensions.height;
+    const cropDimensions = getCropDimensions();
+    clampCropOffset(cropDimensions.width, cropDimensions.height);
+}
+
+function resetCropOffset() {
+    crop.offsetX = 0;
+    crop.offsetY = 0;
+}
+
+function isCropEditing() {
+    return cropDraftPending;
+}
+
+function beginCropEdit() {
+    cropDraftPending = true;
+}
+
+function commitCrop() {
+    committedCrop.aspect = controls.cropAspect.value;
+    committedCrop.zoom = Number(controls.cropZoom.value);
+    committedCrop.offsetX = crop.offsetX;
+    committedCrop.offsetY = crop.offsetY;
+    cropDraftPending = false;
+}
+
+function cancelCropEdit() {
+    if (!cropDraftPending) {
+        return;
+    }
+
+    controls.cropAspect.value = committedCrop.aspect;
+    controls.cropZoom.value = String(committedCrop.zoom);
+    crop.offsetX = committedCrop.offsetX;
+    crop.offsetY = committedCrop.offsetY;
+    cropDraftPending = false;
+    updateOutputs();
+    renderImage();
 }
 
 function getTextScale(scale) {
@@ -163,7 +265,7 @@ function getCaptionLayout(targetContext, width, scale) {
     };
 }
 
-function drawComposition(targetContext, width, imageHeight, scale) {
+function drawComposition(targetContext, width, imageHeight, scale, cropEditorPreview = false) {
     const caption = getCaptionLayout(targetContext, width, scale);
     const totalHeight = imageHeight + caption.height;
     targetContext.clearRect(0, 0, width, totalHeight);
@@ -187,17 +289,32 @@ function drawComposition(targetContext, width, imageHeight, scale) {
         targetContext.restore();
     }
 
+    const dimensions = getImageDimensions();
+    const cropDimensions = getCropDimensions();
+    const imageScale = cropEditorPreview
+        ? Math.max(cropDimensions.width / dimensions.width, cropDimensions.height / dimensions.height)
+            * scale * Number(controls.cropZoom.value)
+        : Math.max(width / dimensions.width, imageHeight / dimensions.height)
+            * Number(controls.cropZoom.value);
+    clampCropOffset(cropDimensions.width, cropDimensions.height);
+    const offsetScale = cropEditorPreview ? scale : 1;
     targetContext.save();
-    targetContext.translate(width / 2, caption.height + imageHeight / 2);
+    targetContext.beginPath();
+    targetContext.rect(0, caption.height, width, imageHeight);
+    targetContext.clip();
+    targetContext.translate(
+        width / 2 + crop.offsetX * offsetScale,
+        caption.height + imageHeight / 2 + crop.offsetY * offsetScale
+    );
     targetContext.rotate((transform.rotation * Math.PI) / 180);
     targetContext.scale(transform.flipHorizontal, transform.flipVertical);
     targetContext.filter = `saturate(${controls.saturation.value}%) hue-rotate(${controls.hue.value}deg)`;
     targetContext.drawImage(
         sourceImage,
-        -sourceImage.naturalWidth * scale / 2,
-        -sourceImage.naturalHeight * scale / 2,
-        sourceImage.naturalWidth * scale,
-        sourceImage.naturalHeight * scale
+        -sourceImage.naturalWidth * imageScale / 2,
+        -sourceImage.naturalHeight * imageScale / 2,
+        sourceImage.naturalWidth * imageScale,
+        sourceImage.naturalHeight * imageScale
     );
     targetContext.restore();
 
@@ -245,12 +362,45 @@ function drawComposition(targetContext, width, imageHeight, scale) {
     return totalHeight;
 }
 
+function renderCropEditorPreview() {
+    const dimensions = getImageDimensions();
+    const cropDimensions = getCropDimensions();
+    const captionEstimate = controls.caption.value.trim()
+        ? Number(controls.captionSize.value) * getTextScale(1) * 4
+        : 0;
+    const scale = Math.min(1, 800 / dimensions.width, 700 / (dimensions.height + captionEstimate));
+    const width = Math.max(1, Math.round(dimensions.width * scale));
+    const imageHeight = Math.max(1, Math.round(dimensions.height * scale));
+    const caption = getCaptionLayout(cropPreviewContext, width, scale);
+    const totalHeight = imageHeight + caption.height;
+
+    if (cropPreviewCanvas.width !== width || cropPreviewCanvas.height !== totalHeight) {
+        cropPreviewCanvas.width = width;
+        cropPreviewCanvas.height = totalHeight;
+    }
+
+    drawComposition(cropPreviewContext, width, imageHeight, scale, true);
+
+    cropEditor.style.setProperty("--stage-top", `${(caption.height / totalHeight) * 100}%`);
+    cropEditor.style.setProperty("--stage-height", `${(imageHeight / totalHeight) * 100}%`);
+    cropStage.style.setProperty(
+        "--crop-left",
+        `${((dimensions.width - cropDimensions.width) / (2 * dimensions.width)) * 100}%`
+    );
+    cropStage.style.setProperty(
+        "--crop-top",
+        `${((dimensions.height - cropDimensions.height) / (2 * dimensions.height)) * 100}%`
+    );
+    cropStage.style.setProperty("--crop-width", `${(cropDimensions.width / dimensions.width) * 100}%`);
+    cropStage.style.setProperty("--crop-height", `${(cropDimensions.height / dimensions.height) * 100}%`);
+}
+
 function renderLivePreview() {
     if (!sourceImage) {
         return;
     }
 
-    const { width, height } = getImageDimensions();
+    const { width, height } = getCropDimensions();
     const captionEstimate = controls.caption.value.trim()
         ? Number(controls.captionSize.value) * getTextScale(1) * 4
         : 0;
@@ -284,7 +434,12 @@ function renderLivePreview() {
         livePreviewContext.imageSmoothingEnabled = false;
         livePreviewContext.drawImage(liveBlockCanvas, 0, 0, previewWidth, totalHeight);
         processedPreview.src = livePreviewCanvas.toDataURL("image/jpeg", quality);
-        processedPreview.hidden = false;
+        const cropEditing = isCropEditing();
+        cropEditor.hidden = !cropEditing;
+        processedPreview.hidden = cropEditing;
+        if (cropEditing) {
+            renderCropEditorPreview();
+        }
     } catch (error) {
         showStatus(`Gagal memperbarui pratinjau: ${error.message}`, true);
     }
@@ -352,9 +507,9 @@ function processImage() {
                     }
                     previewUrl = URL.createObjectURL(outputBlob);
                     processedPreview.src = previewUrl;
-                    processedPreview.hidden = false;
+                    processedPreview.hidden = isCropEditing();
                     fileSizeText.textContent = `Ukuran asli: ${formatBytes(currentFile.size)} | Hasil: ${formatBytes(outputBlob.size)}`;
-                    downloadButton.disabled = false;
+                    downloadButton.disabled = isCropEditing();
                 }, "image/jpeg", 0.92);
             };
             compressedImage.onerror = () => {
@@ -396,7 +551,7 @@ function renderImage() {
         return;
     }
 
-    const { width, height } = getImageDimensions();
+    const { width, height } = getCropDimensions();
     const caption = getCaptionLayout(context, width, 1);
     if (canvas.width !== width || canvas.height !== height + caption.height) {
         canvas.width = width;
@@ -429,8 +584,20 @@ function loadImage(file) {
             return;
         }
 
+        if (cropDraftPending) {
+            controls.cropAspect.value = committedCrop.aspect;
+            controls.cropZoom.value = String(committedCrop.zoom);
+            cropDraftPending = false;
+            applyCropButton.disabled = true;
+            cancelCropButton.disabled = true;
+            cropEditor.classList.remove("is-croppable");
+        }
+
         sourceImage = image;
         currentFile = file;
+        resetCropOffset();
+        committedCrop.offsetX = 0;
+        committedCrop.offsetY = 0;
         controls.quality.value = "0";
         updateOutputs();
         processedPreview.hidden = true;
@@ -477,15 +644,24 @@ function removeImage() {
     transform.rotation = 0;
     transform.flipHorizontal = 1;
     transform.flipVertical = 1;
+    resetCropOffset();
     controls.quality.value = "0";
     controls.saturation.value = "100";
     controls.hue.value = "0";
+    controls.cropAspect.value = "original";
+    controls.cropZoom.value = "1";
     controls.text.value = "";
     controls.textPosition.value = "center";
     controls.textColor.value = "#ffffff";
     controls.textSize.value = "96";
     controls.caption.value = "";
     controls.captionSize.value = "96";
+    cropDraftPending = false;
+    commitCrop();
+    cropEditor.hidden = true;
+    cropEditor.classList.remove("is-croppable");
+    applyCropButton.disabled = true;
+    cancelCropButton.disabled = true;
     fileInput.value = "";
     canvas.width = 0;
     canvas.height = 0;
@@ -565,69 +741,6 @@ document.querySelector("#resetFilters").addEventListener("click", () => {
     renderImage();
 });
 
-document.querySelector("#rotateLeft").addEventListener("click", () => {
-    transform.rotation = (transform.rotation + 270) % 360;
-    renderImage();
-});
-
-document.querySelector("#rotateRight").addEventListener("click", () => {
-    transform.rotation = (transform.rotation + 90) % 360;
-    renderImage();
-});
-
-document.querySelector("#flipHorizontal").addEventListener("click", () => {
-    transform.flipHorizontal *= -1;
-    renderImage();
-});
-
-document.querySelector("#flipVertical").addEventListener("click", () => {
-    transform.flipVertical *= -1;
-    renderImage();
-});
-
-document.querySelector("#resetTransform").addEventListener("click", () => {
-    transform.rotation = 0;
-    transform.flipHorizontal = 1;
-    transform.flipVertical = 1;
-    renderImage();
-});
-
-document.querySelector("#addText").addEventListener("click", () => {
-    if (!controls.text.value.trim()) {
-        showStatus("Masukkan teks yang ingin ditambahkan ke gambar.", true);
-        controls.text.focus();
-        return;
-    }
-    appliedText = true;
-    renderImage();
-});
-
-document.querySelector("#clearText").addEventListener("click", () => {
-    controls.text.value = "";
-    appliedText = false;
-    renderImage();
-});
-
-for (const control of [controls.text, controls.textColor, controls.textSize, controls.textPosition]) {
-    control.addEventListener("input", () => {
-        updateOutputs();
-        if (appliedText) {
-            scheduleLivePreview();
-            scheduleImageRender();
-        }
-    });
-}
-
-for (const control of [controls.caption, controls.captionSize]) {
-    control.addEventListener("input", () => {
-        updateOutputs();
-        if (sourceImage) {
-            scheduleLivePreview();
-            scheduleImageRender();
-        }
-    });
-}
-
 document.querySelectorAll(".nav-tabs [data-tool]").forEach((tab) => {
     tab.addEventListener("click", () => {
         document.querySelectorAll(".nav-tabs [data-tool]").forEach((item) => {
@@ -640,6 +753,31 @@ document.querySelectorAll(".nav-tabs [data-tool]").forEach((tab) => {
         });
     });
 });
+
+window.imageEditor = {
+    controls,
+    transform,
+    panCrop,
+    resetCropOffset,
+    isCropEditing,
+    beginCropEdit,
+    commitCrop,
+    cancelCropEdit,
+    renderImage,
+    scheduleLivePreview,
+    scheduleImageRender,
+    updateOutputs,
+    showStatus,
+    get sourceImage() {
+        return sourceImage;
+    },
+    get textApplied() {
+        return appliedText;
+    },
+    setTextApplied(value) {
+        appliedText = value;
+    },
+};
 
 downloadButton.addEventListener("click", () => {
     if (!processedBlob || !currentFile) {

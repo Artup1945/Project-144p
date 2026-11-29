@@ -93,6 +93,11 @@ li {
 .navimg {
     width: 13px;
     height: 13px;
+    font-family: 'Times New Roman', Times, serif;
+}
+.navimg2 {
+    width: 15px;
+    height: 15px;
 }
 
 .window {
@@ -301,6 +306,120 @@ li {
     object-fit: contain;
 }
 
+#cropEditor {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    line-height: 0;
+}
+
+#cropEditor[hidden] {
+    display: none;
+}
+
+#cropEditor.is-croppable {
+    cursor: grab;
+    touch-action: none;
+}
+
+#cropEditor.is-croppable:active {
+    cursor: grabbing;
+}
+
+#cropPreviewCanvas {
+    display: block;
+    max-width: 100%;
+    max-height: min(65vh, 700px);
+}
+
+.crop-stage {
+    position: absolute;
+    top: var(--stage-top);
+    left: 0;
+    width: 100%;
+    height: var(--stage-height);
+    pointer-events: none;
+}
+
+.crop-shade {
+    position: absolute;
+    background: rgba(0, 0, 0, 0.62);
+}
+
+.crop-shade-top {
+    top: 0;
+    right: 0;
+    left: 0;
+    height: var(--crop-top);
+}
+
+.crop-shade-bottom {
+    top: calc(var(--crop-top) + var(--crop-height));
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+
+.crop-shade-left {
+    top: var(--crop-top);
+    left: 0;
+    width: var(--crop-left);
+    height: var(--crop-height);
+}
+
+.crop-shade-right {
+    top: var(--crop-top);
+    right: 0;
+    width: calc(100% - var(--crop-left) - var(--crop-width));
+    height: var(--crop-height);
+}
+
+.crop-frame {
+    position: absolute;
+    top: var(--crop-top);
+    left: var(--crop-left);
+    width: var(--crop-width);
+    height: var(--crop-height);
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7);
+    box-sizing: border-box;
+}
+
+.crop-handle {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 2px solid #ffffff;
+}
+
+.crop-handle-top-left {
+    top: -2px;
+    left: -2px;
+    border-right: 0;
+    border-bottom: 0;
+}
+
+.crop-handle-top-right {
+    top: -2px;
+    right: -2px;
+    border-bottom: 0;
+    border-left: 0;
+}
+
+.crop-handle-bottom-left {
+    bottom: -2px;
+    left: -2px;
+    border-top: 0;
+    border-right: 0;
+}
+
+.crop-handle-bottom-right {
+    right: -2px;
+    bottom: -2px;
+    border-top: 0;
+    border-left: 0;
+}
+
 #processedPreview[hidden] {
     display: none;
 }
@@ -347,6 +466,15 @@ li {
 .transform-controls {
     display: grid;
     gap: 8px;
+}
+
+.crop-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.crop-actions .action-btn {
+    flex: 1;
 }
 
 .text-control {
