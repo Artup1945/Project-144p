@@ -38,6 +38,7 @@ const controls = {
     captionSize: document.querySelector("#captionSize"),
     cropAspect: document.querySelector("#cropAspect"),
     cropZoom: document.querySelector("#cropZoom"),
+    upscale: document.querySelector("#upscaleFactor"),
 };
 
 const outputs = {
@@ -463,11 +464,26 @@ function processImage() {
 
     const sequence = ++processSequence;
     const { scaleFactor, quality } = getBurikSettings();
+    const upscaleFactor = Number(controls.upscale.value);
+    const outputWidth = canvas.width * upscaleFactor;
+    const outputHeight = canvas.height * upscaleFactor;
     downloadButton.disabled = true;
+
+    if (
+        !Number.isSafeInteger(outputWidth)
+        || !Number.isSafeInteger(outputHeight)
+        || outputWidth > 16384
+        || outputHeight > 16384
+        || outputWidth * outputHeight > 64 * 1024 * 1024
+    ) {
+        showStatus("Ukuran upscale terlalu besar untuk diproses. Pilih faktor yang lebih kecil.", true);
+        return;
+    }
+
     processingCanvas.width = Math.max(1, Math.round(canvas.width * scaleFactor));
     processingCanvas.height = Math.max(1, Math.round(canvas.height * scaleFactor));
-    outputCanvas.width = canvas.width;
-    outputCanvas.height = canvas.height;
+    outputCanvas.width = outputWidth;
+    outputCanvas.height = outputHeight;
 
     try {
         processingContext.clearRect(0, 0, processingCanvas.width, processingCanvas.height);
@@ -489,9 +505,14 @@ function processImage() {
                     return;
                 }
 
-                outputContext.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
-                outputContext.imageSmoothingEnabled = false;
-                outputContext.drawImage(compressedImage, 0, 0, outputCanvas.width, outputCanvas.height);
+                try {
+                    outputContext.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
+                    outputContext.imageSmoothingEnabled = false;
+                    outputContext.drawImage(compressedImage, 0, 0, outputCanvas.width, outputCanvas.height);
+                } catch (error) {
+                    showStatus(`Gagal memperbesar gambar: ${error.message}`, true);
+                    return;
+                }
                 outputCanvas.toBlob((outputBlob) => {
                     if (sequence !== processSequence) {
                         return;
@@ -508,7 +529,7 @@ function processImage() {
                     previewUrl = URL.createObjectURL(outputBlob);
                     processedPreview.src = previewUrl;
                     processedPreview.hidden = isCropEditing();
-                    fileSizeText.textContent = `Ukuran asli: ${formatBytes(currentFile.size)} | Hasil: ${formatBytes(outputBlob.size)}`;
+                    fileSizeText.textContent = `Ukuran: ${outputWidth} × ${outputHeight} px | Asli: ${formatBytes(currentFile.size)} | Hasil: ${formatBytes(outputBlob.size)}`;
                     downloadButton.disabled = isCropEditing();
                 }, "image/jpeg", 0.92);
             };

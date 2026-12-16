@@ -8,6 +8,8 @@
     const cancelCropButton = document.querySelector("#cancelCrop");
     let activePointer = null;
 
+    controls.upscale.addEventListener("change", renderImage);
+
     function updateCropActions() {
         const isEditing = imageEditor.isCropEditing();
         cropEditor.classList.toggle("is-croppable", isEditing);
@@ -140,6 +142,7 @@
         transform.flipVertical = 1;
         controls.cropAspect.value = "original";
         controls.cropZoom.value = "1";
+        controls.upscale.value = "1";
         imageEditor.resetCropOffset();
         imageEditor.commitCrop();
         updateOutputs();
